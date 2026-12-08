@@ -13,8 +13,6 @@ namespace Ept {
 			u64 pml4Address : 36;
 			u64 reserved1 : 16 = 0;
 		} Fields;
-
-		static NTSTATUS Init(void*& Addr);
 	};
 	static_assert(sizeof(Eptp) == sizeof(u64));
 
@@ -93,33 +91,32 @@ namespace Ept {
 	};
 	static_assert(sizeof(Pte) == sizeof(u64));
 	
+	Expected<void> CheckFeatures();
+	
 	enum MemoryType : u8 {
 		Uncacheable = 0,
 		WriteCombining = 1,
 		WriteThrough = 4,
 		WriteProtected = 5,
 		WriteBack = 6,
-		Invalid = 0xff,
 	};
 	
 	struct MtrrRange {
-		u64 physicalBase;
-		u64 physicalEnd;
+		Range<u64> bounds;
 		MemoryType memoryType;
 	};
 	
-	struct EptState {
-		u32 numberOfEnabledMemoryRanges;
-		MtrrRange memoryRanges[10];
+	class MtrrMap {
+	public:
+		static constexpr u32 g_maxVariableRanges = 10;
+		
+		constexpr MtrrMap() = default;
+		
+		[[nodiscard]] static Expected<MtrrMap> Read();
+		
+	private:
+		MemoryType defaulMemoryType = MemoryType::Uncacheable;
+		MtrrRange ranges[g_maxVariableRanges]{};
+		u32 count = 0;
 	};
-	
-	bool CheckFeatures();
-	
-	NTSTATUS
-	BuildMtrrMap(
-		_Out_ u32& NumberOfEnabledMemoryRanges,
-		_Inout_ MtrrRange* MemoryRanges,
-		_In_ u32 MaxMemoryRanges
-	);
-	
 }

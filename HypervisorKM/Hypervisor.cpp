@@ -85,6 +85,9 @@ Hypervisor::Init() {
 	if (!Cpu::Vmx::CheckVmx()) {
 		return Err(STATUS_NOT_SUPPORTED);
 	}
+	
+	TRY(Ept::CheckFeatures());
+	TRY_ASSIGN(this->mtrrs, Ept::MtrrMap::Read());
 
 	TRY_ASSIGN(this->vcpus, Memory::AllocatePoolArray<Vcpu>(this->nrCpu, false, Memory::PoolTag::GuestState));
 	

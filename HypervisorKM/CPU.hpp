@@ -357,6 +357,35 @@ namespace Cpu {
 		};
 		struct Ia32MtrrPhysMask : IndexedMsr<Ia32MtrrPhysMask, Ia32MtrrPhysMaskBits, MsrAddress::Ia32MtrrPhysMask0, 2> {};
 		
+		struct Ia32VmxEptVpidCapBits {
+			u64 executeOnlyPages : 1;
+			u64 reserved0 : 5;
+			u64 pageWalkLength4 : 1;
+			u64 reserved1 : 1;
+			u64 memoryTypeUncacheable : 1;
+			u64 reserved2 : 5;
+			u64 memoryTypeWriteBack : 1;
+			u64 reserved3 : 1;
+			u64 pde2MbPages : 1;
+			u64 pdpte1GbPages : 1;
+			u64 reserved4 : 2;
+			u64 invept : 1;
+			u64 eptAccessedAndDirtyFlags : 1;
+			u64 advancedVmexitEptViolationsInformation : 1;
+			u64 reserved5 : 2;
+			u64 inveptSingleContext : 1;
+			u64 inveptAllContexts : 1;
+			u64 reserved6 : 5;
+			u64 invvpid : 1;
+			u64 reserved7 : 7;
+			u64 invvpidINdividualAddress : 1;
+			u64 invvpidSingleContext : 1;
+			u64 invvpidAllContexts : 1;
+			u64 invvpidSingleContextRetainGlobals : 1;
+			u64 reserved8 : 20;
+		};
+		struct Ia32VmxEptVpidCap : Msr<Ia32VmxEptVpidCap, Ia32VmxEptVpidCapBits, MsrAddress::Ia32VmxEptVpidCap> {};
+		
 		template <typename TDerived, typename TBits, u32 TIndex>
 		struct Dr : RegisterBase<TDerived, TBits, u64> {
 		private:
@@ -448,6 +477,17 @@ namespace Cpu {
 			}
 		};
 	}
+	
+	namespace Msr {
+		u64 Read(
+			_In_ u32 Register
+		);
+		
+		void Write(
+			_In_ u32 Register,
+			_In_ u64 Value
+		);
+	}
 
 	namespace Vmx {
 		using VmxRegion = Memory::ContiguousAllocation<PAGE_SIZE>;
@@ -506,16 +546,28 @@ namespace Cpu {
 			_In_ VMCS::Field Field,
 			_In_ u64 Value
 		);
-	}
-	
-	namespace Msr {
-		u64 Read(
-			_In_ u32 Register
-		);
 		
-		void Write(
-			_In_ u32 Register,
-			_In_ u64 Value
-		);
+		template <typename TControls>
+		[[nodiscard]] bool CanSetControls(
+			_In_ const TControls Controls,
+			_In_ const Registers::MsrAddress Capability
+		) {
+			const Registers::MsrHalves msr{
+				.All = Msr::Read(static_cast<u32>(Capability)),
+			};
+			const auto wanted = static_cast<u32>(Controls);
+			return (msr.Parts.high & wanted) == wanted;
+		}
+		
+		template <typename TControls>
+		u32 AdjustControls(
+			_In_ TControls Controls,
+			_In_ Registers::MsrAddress Capability
+		) {
+			const Registers::MsrHalves msr = {
+				.All = Msr::Read(static_cast<u32>(Capability)),
+			};
+			return (static_cast<u32>(Controls) & msr.Parts.high) | msr.Parts.low;
+		}
 	}
 }

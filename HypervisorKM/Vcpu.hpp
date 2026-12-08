@@ -53,7 +53,5 @@ private:
     Memory::NonPagedPoolAllocation<Memory::PoolTag::Eptp, PAGE_SIZE> eptp;
     Memory::NonPagedPoolAllocation<Memory::PoolTag::Msr, PAGE_SIZE> msrBitmap;
 		
-    Ept::EptState eptState{};
-		
     VmxOperation vmx;
 };

@@ -104,6 +104,7 @@ private:
 	
 	u32 nrCpu = 0; 
 	Vcpu* vcpus = nullptr;
+	Ept::MtrrMap mtrrs{};
 };
 
 extern Hypervisor g_hv;

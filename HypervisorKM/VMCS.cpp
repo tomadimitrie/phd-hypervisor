@@ -90,18 +90,6 @@ namespace {
 		
 		return Ok();
 	}
-
-	u32 AdjustControls(
-		_In_ u32 Control,
-		_In_ Cpu::Registers::MsrAddress Msr
-	) {
-		const Cpu::Registers::MsrHalves msr = {
-			.All = __readmsr(static_cast<u32>(Msr)),
-		};
-		Control &= msr.Parts.high;
-		Control |= msr.Parts.low;
-		return Control;
-	}
 	
 	[[nodiscard]]
 	u16 ToHostSelector(
@@ -174,30 +162,26 @@ Expected<void> Vcpu::SetupVmcs(
 
 	TRY(Cpu::Vmx::VmWrite(
 		CpuBasedVmExecControl, 
-		AdjustControls(
-			static_cast<u32>(
-				PrimaryControls::ActivateSecondaryControls | 
-				PrimaryControls::ActivateMsrBitmaps
-			),
+		Cpu::Vmx::AdjustControls(
+			PrimaryControls::ActivateSecondaryControls 
+				| PrimaryControls::ActivateMsrBitmaps,
 			procBasedMsr
 		)
 	));
 	TRY(Cpu::Vmx::VmWrite(
 		SecondaryVmExecControl, 
-		AdjustControls(
-			static_cast<u32>(
-				SecondaryControls::EnableRdtscp |
-				SecondaryControls::EnableInvpcid |
-				SecondaryControls::EnableXsaves | 
-				SecondaryControls::EnableUserWaitPause
-			),
+		Cpu::Vmx::AdjustControls(
+			SecondaryControls::EnableRdtscp 
+				| SecondaryControls::EnableInvpcid
+				| SecondaryControls::EnableXsaves 
+				| SecondaryControls::EnableUserWaitPause,
 			Cpu::Registers::MsrAddress::Ia32VmxProcBasedControls2
 		)
 	));
 
 	TRY(Cpu::Vmx::VmWrite(
 		PinBasedVmExecControl, 
-		AdjustControls(
+		Cpu::Vmx::AdjustControls(
 			0,
 			pinBasedMsr
 		)
@@ -205,22 +189,18 @@ Expected<void> Vcpu::SetupVmcs(
 
 	TRY(Cpu::Vmx::VmWrite(
 		VmExitControls, 
-		AdjustControls(
-			static_cast<u32>(
-				VmExitControls::SaveDebugControls |
-				VmExitControls::Ia32EMode | 
-				VmExitControls::AckIntrOnExit
-			),
+		Cpu::Vmx::AdjustControls(
+			VmExitControls::SaveDebugControls
+				| VmExitControls::Ia32EMode 
+				| VmExitControls::AckIntrOnExit,
 			exitMsr
 		)
 	));
 	TRY(Cpu::Vmx::VmWrite(
 		VmEntryControls, 
-		AdjustControls(
-			static_cast<u32>(
-				VmEntryControls::LoadDebugControls |
-				VmEntryControls::Ia32AMode
-			),
+		Cpu::Vmx::AdjustControls(
+			VmEntryControls::LoadDebugControls
+				| VmEntryControls::Ia32AMode,
 			entryMsr
 		)
 	));

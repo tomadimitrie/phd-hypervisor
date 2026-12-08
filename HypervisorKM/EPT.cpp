@@ -2,184 +2,123 @@
 
 #include "CPU.hpp"
 #include "Logging.hpp"
-#include "Memory.hpp"
 
-namespace Ept {
-	NTSTATUS Eptp::Init(void*& Addr) {
-		PAGED_CODE();
-		Addr;
+namespace {
+	using namespace Cpu::Registers;
+	
+	Expected<Ept::MemoryType> ToMemoryType(
+		_In_ const u64 Raw
+	) {
+		using enum Ept::MemoryType;
 		
-		NTSTATUS status = STATUS_UNSUCCESSFUL;
-	// 	Eptp* eptp = nullptr;
-	// 	Pml4E* pml4E = nullptr;
-	// 	Pdpte* pdpte = nullptr; 
-	// 	Pde* pde = nullptr;
-	// 	Pte* pte = nullptr;
-	// 	void* guestMemory = nullptr;
-	// 	constexpr u64 pagesToAllocate = 100;
-	//
-	// 	BAIL_IF_NULL_ASSIGN_STATUS(eptp, STATUS_INSUFFICIENT_RESOURCES, ExAllocatePool2,
-	// 		POOL_FLAG_NON_PAGED,
-	// 		PAGE_SIZE,
-	// 		POOL_TAG::Eptp
-	// 	);
-	// 	RtlSecureZeroMemory(eptp, PAGE_SIZE);
-	//
-	// 	BAIL_IF_NULL_ASSIGN_STATUS(pml4E, STATUS_INSUFFICIENT_RESOURCES, ExAllocatePool2,
-	// 		POOL_FLAG_NON_PAGED,
-	// 		PAGE_SIZE,
-	// 		POOL_TAG::EptPml4E
-	// 	);
-	// 	RtlSecureZeroMemory(pml4E, PAGE_SIZE);
-	//
-	// 	BAIL_IF_NULL_ASSIGN_STATUS(pdpte, STATUS_INSUFFICIENT_RESOURCES, ExAllocatePool2,
-	// 		POOL_FLAG_NON_PAGED,
-	// 		PAGE_SIZE,
-	// 		POOL_TAG::EptPdpte
-	// 	);
-	// 	RtlSecureZeroMemory(pdpte, PAGE_SIZE);
-	//
-	// 	BAIL_IF_NULL_ASSIGN_STATUS(pde, STATUS_INSUFFICIENT_RESOURCES, ExAllocatePool2,
-	// 		POOL_FLAG_NON_PAGED,
-	// 		PAGE_SIZE,
-	// 		POOL_TAG::EptPde
-	// 	);
-	// 	RtlSecureZeroMemory(pde, PAGE_SIZE);
-	//
-	// 	BAIL_IF_NULL_ASSIGN_STATUS(pte, STATUS_INSUFFICIENT_RESOURCES, ExAllocatePool2,
-	// 		POOL_FLAG_NON_PAGED,
-	// 		PAGE_SIZE,
-	// 		POOL_TAG::EptPte
-	// 	);
-	// 	RtlSecureZeroMemory(pte, PAGE_SIZE);
-	// 	
-	// 	BAIL_IF_NULL_ASSIGN_STATUS(guestMemory, STATUS_INSUFFICIENT_RESOURCES, ExAllocatePool2,
-	// 		POOL_FLAG_NON_PAGED_EXECUTE,
-	// 		PAGE_SIZE * pagesToAllocate,
-	// 		POOL_TAG::GuestMemory
-	// 	);
-	// 	RtlFillMemory(guestMemory, PAGE_SIZE * pagesToAllocate, 0xF4);
-	//
-	// 	for (u64 i = 0; i < pagesToAllocate; i += 1) {
-	// 		pte[i].Fields = {
-	// 			.read = true,
-	// 			.write = true,
-	// 			.execute = 1,
-	// 			.physicalAddress = Memory::Unowned<Memory::Type::Hva>(static_cast<u8*>(guestMemory) + i * PAGE_SIZE).ToHpa().Val() >> 12,
-	// 		};
-	// 	}
-	//
-	// 	pde->Fields = {
-	// 		.read = true,
-	// 		.write = true,
-	// 		.execute = true,
-	// 		.physicalAddress = Memory::Unowned<Memory::Type::Hva>(pte).ToHpa().Val() >> 12,
-	// 	};
-	//
-	// 	pdpte->Fields = {
-	// 		.read = true,
-	// 		.write = true,
-	// 		.execute = true,
-	// 		.physicalAddress = Memory::Unowned<Memory::Type::Hva>(pde).ToHpa().Val() >> 12,
-	// 	};
-	//
-	// 	pml4E->Fields = {
-	// 		.read = true,
-	// 		.write = true,
-	// 		.execute = true,
-	// 		.physicalAddress = Memory::Unowned<Memory::Type::Hva>(pdpte).ToHpa().Val() >> 12,
-	// 	};
-	//
-	// 	eptp->Fields = {
-	// 		.pml4Address = Memory::Unowned<Memory::Type::Hva>(pml4E).ToHpa().Val() >> 12,
-	// 	};
-	//
-	// 	HvInfo("EPTP at %p", eptp);
-	//
-	// 	Addr = eptp;
-	// 	// g_guestMemory = guestMemory;
-	// 	status = STATUS_SUCCESS;
-	// end:
-	// 	if (!NT_SUCCESS(status)) {
-	// 		if (guestMemory != nullptr) {
-	// 			ExFreePoolWithTag(guestMemory, POOL_TAG::GuestMemory);
-	// 		}
-	// 		if (pte != nullptr) {
-	// 			ExFreePoolWithTag(pte, POOL_TAG::EptPte);
-	// 		}
-	// 		if (pde != nullptr) {
-	// 			ExFreePoolWithTag(pde, POOL_TAG::EptPde);
-	// 		}
-	// 		if (pdpte != nullptr) {
-	// 			ExFreePoolWithTag(pdpte, POOL_TAG::EptPdpte);
-	// 		}
-	// 		if (pml4E != nullptr) {
-	// 			ExFreePoolWithTag(pml4E, POOL_TAG::EptPml4E);
-	// 		}
-	// 		if (eptp != nullptr) {
-	// 			ExFreePoolWithTag(eptp, POOL_TAG::Eptp);
-	// 		}
-	// 	}
-	//
-		return status;
-	}
-
-	bool CheckFeatures() {
-		const auto mtrr = Cpu::Registers::Ia32MtrrDefType::Read();
-		if (!mtrr.Fields.mtrrEnable) {
-			HvFail("Mtrr Dynamic Ranges not supported");
-			return false;
+		switch (static_cast<Ept::MemoryType>(Raw)) {
+			case Uncacheable:
+			case WriteCombining:
+			case WriteThrough:
+			case WriteProtected:
+			case WriteBack:
+				return Ok(static_cast<Ept::MemoryType>(Raw));
 		}
-		return true;
+		return Err(STATUS_INVALID_PARAMETER);
 	}
 	
-	_Use_decl_annotations_
-	NTSTATUS
-	BuildMtrrMap(
-		u32& NumberOfEnabledMemoryRanges,
-		MtrrRange* MemoryRanges,
-		const u32 MaxMemoryRanges
+	Expected<Ept::MtrrRange> DecodeVariableRange(
+		_In_ const Ia32MtrrPhysBase Base,
+		_In_ const Ia32MtrrPhysMask Mask
 	) {
-		NTSTATUS status = STATUS_UNSUCCESSFUL;
+		const u64 base = static_cast<u64>(Base.Fields.pageFrameNumber) << PAGE_SHIFT;
+		const u64 mask = static_cast<u64>(Mask.Fields.pageFrameNumber) << PAGE_SHIFT;
 		
-		NumberOfEnabledMemoryRanges = 0;
-		__try {
-			const auto mtrrCapabilities = Cpu::Registers::Ia32MtrrCapabilities::Read();
-			if (mtrrCapabilities.Fields.variableRangeCount > MaxMemoryRanges) {
-				status = STATUS_BUFFER_OVERFLOW;
-				__leave;
-			}
-			
-			const auto mtrrDefType = Cpu::Registers::Ia32MtrrDefType::Read(); 
+		ULONG lowestBit = 0;
+		if (!_BitScanForward64(&lowestBit, mask)) {
+			return Err(STATUS_NOT_SUPPORTED);
+		}
 		
-			for (u32 i = 0; i < mtrrCapabilities.Fields.variableRangeCount; i += 1) {
-				const auto base = Cpu::Registers::Ia32MtrrPhysBase::Read(i);
-				const auto mask = Cpu::Registers::Ia32MtrrPhysMask::Read(i);
-				ULONG lowestMaskBit = 0;
-			
-				if (!mask.Fields.valid) {
-					continue;
-				}
+		TRY_ASSIGN(const auto type, ToMemoryType(Base.Fields.type));
+		
+		const u64 first = base & mask;
+		const u64 size = 1ULL << lowestBit;
+		
+		return Ok(Ept::MtrrRange{
+			.bounds = {
+				.first = first,
+				.last = first + size - 1,
+			},
+			.memoryType = type,
+		});
+	}
+}
 
-				if (base.Fields.type == mtrrDefType.Fields.defaultMemoryType) {
-					continue;
-				}
-				
-				if (!_BitScanForward64(&lowestMaskBit, mask.Fields.pageFrameNumber << PAGE_SHIFT)) {
-					continue;
-				}
-				const auto rangeBase = base.Fields.pageFrameNumber << PAGE_SHIFT;
-				const auto rangeSize = 1ULL << lowestMaskBit;
-				MemoryRanges[NumberOfEnabledMemoryRanges] = {
-					.physicalBase = rangeBase,
-					.physicalEnd = rangeBase + rangeSize - 1,
-					.memoryType = static_cast<MemoryType>(base.Fields.type),
-				};
-				NumberOfEnabledMemoryRanges += 1;
-			}
+namespace Ept {
+	Expected<void> CheckFeatures() {
+		using Cpu::Registers::MsrAddress;
+		using Cpu::Vmx::CanSetControls;
 		
-			status = STATUS_SUCCESS;
-		} __finally {}
-		return status;
+		if (
+			!CanSetControls(VMCS::PrimaryControls::ActivateSecondaryControls, MsrAddress::Ia32VmxProcBasedControls) ||
+			!CanSetControls(VMCS::SecondaryControls::EnableEpt, MsrAddress::Ia32VmxProcBasedControls2)
+		) {
+			HvFail("EPT not supported");
+			return Err(STATUS_NOT_SUPPORTED);
+		}
+		
+		const auto caps = Cpu::Registers::Ia32VmxEptVpidCap::Read();
+		
+		const struct {
+			bool supported;
+			const char* name;
+		} requirements[] = {
+			{ .supported = caps.Fields.pageWalkLength4 != 0, .name = "4-level page walk" },
+			{ .supported = caps.Fields.memoryTypeWriteBack != 0, .name = "write-back paging structures" },
+			{ .supported = caps.Fields.pde2MbPages != 0, .name = "2 MB pages" },
+		};
+		
+		for (const auto& [supported, name] : requirements) {
+			if (!supported) {
+				HvFail("%s not supported", name);
+				return Err(STATUS_NOT_SUPPORTED);
+			}
+		}
+		
+		return Ok();
+	}
+
+	Expected<MtrrMap> MtrrMap::Read() {
+		using namespace Cpu::Registers;
+		
+		const auto capabilities = Ia32MtrrCapabilities::Read();
+		const auto defType = Ia32MtrrDefType::Read();
+		
+		if (!defType.Fields.mtrrEnable) {
+			HvFail("MTRR not enabled");
+			return Err(STATUS_NOT_SUPPORTED);
+		}
+		
+		const auto variableCount = static_cast<u32>(capabilities.Fields.variableRangeCount);
+		if (variableCount > g_maxVariableRanges) {
+			HvFail("Got %u variable ranges, but only %u are supported", variableCount, g_maxVariableRanges);
+			return Err(STATUS_NOT_SUPPORTED);
+		}
+		
+		MtrrMap map{};
+		TRY_ASSIGN(map.defaulMemoryType, ToMemoryType(defType.Fields.defaultMemoryType));
+		
+		for (u32 i = 0; i < variableCount; i += 1) {
+			const auto mask = Ia32MtrrPhysMask::Read(i);
+			if (!mask.Fields.valid) {
+				continue;
+			}
+			auto& range = map.ranges[map.count];
+			TRY_ASSIGN(range, DecodeVariableRange(
+				Ia32MtrrPhysBase::Read(i),
+				mask
+			));
+			HvInfo("MTRR %u: 0x%llx - 0x%llx type %u",
+				i, range.bounds.first, range.bounds.last, static_cast<u32>(range.memoryType)
+			);
+			map.count += 1;
+		}
+		HvInfo("MTRR: %u variable ranges, %u parsed, default type %u", variableCount, map.count, static_cast<u32>(map.defaulMemoryType));
+		return Ok(map);
 	}
 }
